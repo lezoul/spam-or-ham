@@ -1,6 +1,8 @@
 # 📱 Spam or Ham : détection de SMS indésirables
 
-> 🌐 **Démo en ligne :** _lien Streamlit à ajouter après le déploiement_
+[![Ouvrir dans Streamlit](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://spam-or-no.streamlit.app/)
+
+> 🌐 **Démo en ligne :** [spam-or-no.streamlit.app](https://spam-or-no.streamlit.app/) (version TF-IDF)
 
 Projet UA3 du cours **IFM30513 : IA appliquée au prétraitement des données**.
 
@@ -101,6 +103,8 @@ streamlit run app.py
 - Bouton **⭐ Régler sur le modèle optimal** : F0.5, meilleur modèle disponible, seuil 0,5.
 
 ### Version en ligne (Streamlit Community Cloud)
+👉 **https://spam-or-no.streamlit.app/**
+
 La version en ligne utilise seulement les **modèles TF-IDF** (le meilleur modèle du projet), car BERT demande PyTorch (~2 Go).
 - point d'entrée : `deploy/streamlit_app.py` ;
 - dépendances légères : `deploy/requirements.txt` (sans PyTorch, Keras, MLflow ni Optuna) ;
