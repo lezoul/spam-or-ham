@@ -13,7 +13,11 @@ artifacts/*.npy
 artifacts/*.joblib
 artifacts/bert_time.txt
 artifacts/optuna/
-models/
+# Modèles : on publie seulement les modèles TF-IDF légers (pour l'application en ligne)
+models/*
+!models/tfidf_vectorizer.joblib
+!models/tfidf/
+models/tfidf/mlp__*
 mlflow.db
 mlruns/
 mlartifacts/

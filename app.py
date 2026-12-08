@@ -38,27 +38,63 @@ if not has_results():
     st.stop()
 
 predictor = get_predictor()
-results = predictor.results
-reps_ok = [r for r in available_representations() if r in results["representation"].unique()]
+results = predictor.results            # tous les résultats (pour les comparaisons)
+usable = predictor.usable_results()    # seulement les modèles présents ici (pour les prédictions)
+reps_ok = [r for r in REP_LABELS if r in usable["representation"].unique()]
+if not reps_ok:
+    st.error("Aucun modèle utilisable trouvé dans `models/`. Lancez d'abord :  `python -m src.train`")
+    st.stop()
+
+
+def best_model(metric: str):
+    """(représentation, algorithme) qui a le meilleur score test sur la métrique choisie."""
+    df = usable[usable["optimized_metric"] == metric]
+    row = df.loc[df[f"test_{metric}"].idxmax()]
+    return row["representation"], row["algorithm"]
+
+
+def set_optimal():
+    """Bouton « modèle optimal » : F0.5, meilleur modèle disponible, seuil 0,5."""
+    m = "f0_5" if "f0_5" in config.OPT_METRICS else config.OPT_METRICS[0]
+    r, a = best_model(m)
+    st.session_state.update(metric=m, mode="Choix manuel", rep=r, algo=a, threshold=0.50)
+
 
 # --- Barre latérale -------------------------------------------------------------------
 st.sidebar.title("⚙️ Paramètres")
+st.sidebar.button("⭐ Régler sur le modèle optimal", on_click=set_optimal, type="primary", width="stretch",
+                  help="Choisit F0.5 (précision d'abord), le modèle qui a le meilleur F0.5 sur le jeu de test, "
+                       "et remet le seuil à 0,5.")
+st.session_state.setdefault("metric", "f0_5" if "f0_5" in config.OPT_METRICS else config.OPT_METRICS[0])
 metric = st.sidebar.selectbox(
-    "Métrique optimisée par Optuna", config.OPT_METRICS, index=config.OPT_METRICS.index("f0_5")
-    if "f0_5" in config.OPT_METRICS else 0, format_func=lambda m: METRIC_LABELS[m],
+    "Métrique optimisée par Optuna", config.OPT_METRICS, key="metric", format_func=lambda m: METRIC_LABELS[m],
     help="F0.5 privilégie la précision (ne pas bloquer un vrai message), "
          "F2 et le rappel privilégient la détection de tous les spams.")
-mode = st.sidebar.radio("Modèles", ["Meilleur modèle par représentation", "Choix manuel"])
+mode = st.sidebar.radio("Modèles", ["Meilleur modèle par représentation", "Choix manuel"], key="mode")
 if mode == "Choix manuel":
-    rep = st.sidebar.selectbox("Représentation", reps_ok, format_func=REP_LABELS.get)
-    algos = sorted(results.query("representation == @rep and optimized_metric == @metric")["algorithm"])
-    algo = st.sidebar.selectbox("Algorithme", algos, format_func=ALGO_LABELS.get)
+    if st.session_state.get("rep") not in reps_ok:
+        st.session_state.pop("rep", None)
+    rep = st.sidebar.selectbox("Représentation", reps_ok, key="rep", format_func=REP_LABELS.get)
+    algos = sorted(usable.query("representation == @rep and optimized_metric == @metric")["algorithm"])
+    if st.session_state.get("algo") not in algos:
+        st.session_state.pop("algo", None)
+    algo = st.sidebar.selectbox("Algorithme", algos, key="algo", format_func=ALGO_LABELS.get)
     chosen = [(rep, algo)]
 else:
     best = predictor.best_per_representation(metric)
     chosen = [(r, a) for r, a in zip(best["representation"], best["algorithm"]) if r in reps_ok]
-threshold = st.sidebar.slider("Seuil de décision (probabilité de spam)", 0.05, 0.95, 0.50, 0.05)
-st.sidebar.caption("Les représentations BERT et latente chargent BERT (~440 Mo) au premier appel.")
+st.session_state.setdefault("threshold", 0.50)
+threshold = st.sidebar.slider("Seuil de décision (probabilité de spam)", 0.05, 0.95, step=0.05, key="threshold")
+r_best, a_best = best_model(metric)
+row_best = usable.query("representation == @r_best and algorithm == @a_best and optimized_metric == @metric").iloc[0]
+st.sidebar.info(f"**Optimal pour {METRIC_LABELS[metric]} :** {REP_LABELS[r_best]} + {ALGO_LABELS[a_best]}  \n"
+                f"{METRIC_LABELS[metric]} test = {row_best[f'test_{metric}']:.3f} · "
+                f"précision {row_best['test_precision']:.3f} · rappel {row_best['test_recall']:.3f}")
+if reps_ok == ["tfidf"]:
+    st.sidebar.caption("Version en ligne : seuls les modèles TF-IDF sont déployés. BERT et l'autoencodeur "
+                       "demandent PyTorch (~2 Go) : ils fonctionnent en local.")
+else:
+    st.sidebar.caption("Les représentations BERT et latente chargent BERT (~440 Mo) au premier appel.")
 
 st.title("📱 Spam or Ham ?")
 st.caption("UA3 : détection de SMS indésirables avec TF-IDF, BERT et un autoencodeur")
@@ -81,7 +117,7 @@ with tab_test:
             with col, st.spinner(f"{REP_LABELS[rep]}…"):
                 out = predictor.predict(text, rep, algo, metric)
                 is_spam = out["proba_spam"] >= threshold
-                row = results.query("representation == @rep and algorithm == @algo "
+                row = usable.query("representation == @rep and algorithm == @algo "
                                     "and optimized_metric == @metric").iloc[0]
                 st.markdown(f"**{REP_LABELS[rep]}** · {ALGO_LABELS[algo]}")
                 if is_spam:
@@ -117,7 +153,7 @@ with tab_compare:
     st.altair_chart(chart, width="stretch")
 
     st.subheader("Synthèse par représentation (meilleur algorithme)")
-    best = predictor.best_per_representation(metric)
+    best = predictor.best_per_representation(metric, usable_only=False)
     summary = pd.DataFrame({
         "Représentation": best["representation"].map(REP_LABELS),
         "Algorithme": best["algorithm"].map(ALGO_LABELS),

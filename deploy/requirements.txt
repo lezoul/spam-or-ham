@@ -1,0 +1,13 @@
+# Dépendances de la version EN LIGNE (Streamlit Community Cloud) : TF-IDF uniquement.
+# Mêmes versions que ../requirements.txt (les modèles .joblib ont été créés avec scikit-learn 1.9.1),
+# sans PyTorch / transformers / Keras / MLflow / Optuna, inutiles pour la prédiction TF-IDF.
+numpy==2.5.5
+pandas==3.1.2
+scipy==1.18.1
+PyYAML==6.0.4
+joblib==1.6.0
+nltk==3.10.4
+scikit-learn==1.9.1
+xgboost-cpu==3.4.1
+altair==6.4.0
+streamlit==1.68.0

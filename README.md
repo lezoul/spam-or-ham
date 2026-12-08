@@ -1,5 +1,7 @@
 # 📱 Spam or Ham : détection de SMS indésirables
 
+> 🌐 **Démo en ligne :** _lien Streamlit à ajouter après le déploiement_
+
 Projet UA3 du cours **IFM30513 : IA appliquée au prétraitement des données**.
 
 On compare trois représentations numériques de SMS pour détecter les spams :
@@ -25,6 +27,7 @@ Jeu de données : [SMS Spam Collection (UCI)](https://archive.ics.uci.edu/datase
 ├── config.yaml              # tous les paramètres (chemins, seed, Optuna, BERT, autoencodeur, MLflow)
 ├── requirements.txt         # versions épinglées (reproductibilité)
 ├── app.py                   # interface Streamlit
+├── deploy/                  # version en ligne : streamlit_app.py + requirements.txt légers
 ├── src/
 │   ├── config.py            # lecture de config.yaml
 │   ├── data.py              # partie 1 : chargement, qualité, découpage stratifié
@@ -95,6 +98,13 @@ streamlit run app.py
   (F1, F2, F0.5, rappel) et de l'algorithme, seuil de décision réglable, étapes du prétraitement affichées.
 - **Comparaison des modèles** : graphiques et tableau de synthèse.
 - **Autoencodeur** : courbes d'apprentissage et qualité de reconstruction.
+- Bouton **⭐ Régler sur le modèle optimal** : F0.5, meilleur modèle disponible, seuil 0,5.
+
+### Version en ligne (Streamlit Community Cloud)
+La version en ligne utilise seulement les **modèles TF-IDF** (le meilleur modèle du projet), car BERT demande PyTorch (~2 Go).
+- point d'entrée : `deploy/streamlit_app.py` ;
+- dépendances légères : `deploy/requirements.txt` (sans PyTorch, Keras, MLflow ni Optuna) ;
+- modèles publiés : `models/tfidf_vectorizer.joblib` et `models/tfidf/` (sauf le MLP, trop lourd).
 
 ### MLflow
 ```powershell

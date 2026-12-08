@@ -1,6 +1,7 @@
 """Prédiction sur de nouveaux SMS à partir des modèles sauvegardés (utilisé par Streamlit)."""
 from __future__ import annotations
 
+import importlib.util
 import time
 from functools import lru_cache
 
@@ -65,23 +66,46 @@ class SpamPredictor:
                 "time_ms": 1000 * (time.perf_counter() - t0)}
 
     # --- sélection de modèles ------------------------------------------------------------
-    def available(self) -> pd.DataFrame:
-        return self.results[["representation", "algorithm", "optimized_metric"]].drop_duplicates()
+    def usable_results(self) -> pd.DataFrame:
+        """Lignes de results.csv dont le modèle est réellement utilisable ici.
 
-    def best_per_representation(self, metric: str) -> pd.DataFrame:
+        En ligne (Streamlit Community Cloud), seuls les modèles TF-IDF sont déployés :
+        BERT demande PyTorch (~2 Go) et les gros modèles (MLP TF-IDF, ~36 Mo) ne sont pas sur GitHub.
+        """
+        reps = available_representations()
+        ok = [r in reps and model_exists(r, a, m) for r, a, m in
+              zip(self.results["representation"], self.results["algorithm"], self.results["optimized_metric"])]
+        return self.results[ok]
+
+    def available(self) -> pd.DataFrame:
+        return self.usable_results()[["representation", "algorithm", "optimized_metric"]].drop_duplicates()
+
+    def best_per_representation(self, metric: str, usable_only: bool = True) -> pd.DataFrame:
         """Meilleur algorithme (score test sur la métrique choisie) pour chaque représentation."""
-        df = self.results[self.results["optimized_metric"] == metric]
+        df = self.usable_results() if usable_only else self.results
+        df = df[df["optimized_metric"] == metric]
         idx = df.groupby("representation")[f"test_{metric}"].idxmax()
         return df.loc[idx].sort_values(f"test_{metric}", ascending=False)
 
 
+def _installed(*packages: str) -> bool:
+    return all(importlib.util.find_spec(p) is not None for p in packages)
+
+
+def model_exists(rep: str, algo: str, metric: str) -> bool:
+    return (config.MODELS_DIR / rep / f"{algo}__{metric}.joblib").exists()
+
+
 def available_representations() -> list[str]:
+    """Représentations utilisables : modèles présents ET bibliothèques installées."""
     reps = []
     if (config.MODELS_DIR / "tfidf_vectorizer.joblib").exists():
         reps.append("tfidf")
-    if (config.MODELS_DIR / "bert").exists():
+    bert_ok = _installed("torch", "transformers")
+    if bert_ok and (config.MODELS_DIR / "bert").exists():
         reps.append("bert")
-    if (config.MODELS_DIR / "autoencoder" / "encoder.keras").exists() and (config.MODELS_DIR / "latent").exists():
+    if (bert_ok and _installed("keras") and (config.MODELS_DIR / "autoencoder" / "encoder.keras").exists()
+            and (config.MODELS_DIR / "latent").exists()):
         reps.append("latent")
     return reps
 
@@ -90,4 +114,4 @@ def has_results() -> bool:
     return (config.ARTIFACTS_DIR / "results.csv").exists()
 
 
-__all__ = ["SpamPredictor", "available_representations", "has_results"]
+__all__ = ["SpamPredictor", "available_representations", "has_results", "model_exists"]
