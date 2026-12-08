@@ -1,0 +1,31 @@
+# Environnement
+.venv/
+venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Données téléchargées automatiquement
+data/
+
+# Résultats régénérables (python -m src.train)
+artifacts/*.npy
+artifacts/*.joblib
+artifacts/bert_time.txt
+artifacts/optuna/
+models/
+mlflow.db
+mlruns/
+mlartifacts/
+
+# On garde : artifacts/results.csv, artifacts/ae_*.json, artifacts/figures/
+
+# Système
+.DS_Store
+Thumbs.db
+.streamlit/secrets.toml
+
+# Supports de cours (ne pas publier)
+*.zip
+UA3_*.pdf
+docs/Resume_cours.md

@@ -1,0 +1,58 @@
+# Configuration du projet UA3 : détection de SMS indésirables
+# Tous les scripts (src/), le notebook et l'application Streamlit lisent ce fichier.
+# Modifier une valeur ici suffit : aucun paramètre n'est codé en dur ailleurs.
+
+paths:
+  data_dir: data
+  artifacts_dir: artifacts      # caractéristiques en cache, figures, résultats
+  models_dir: models            # modèles entraînés (utilisés par Streamlit)
+
+data:
+  uci_url: https://archive.ics.uci.edu/static/public/228/sms+spam+collection.zip
+  # Copie publique du même fichier, utilisée si le site UCI est inaccessible
+  mirror_url: https://raw.githubusercontent.com/justmarkham/pycon-2016-tutorial/master/data/sms.tsv
+  test_size: 0.20
+  drop_duplicates: true
+
+seed: 42
+
+preprocessing:
+  method: lemma                 # lemma | stem | none
+
+tfidf:
+  ngram_range: [1, 2]           # unigrammes + bigrammes (recommandation du cours)
+  min_df: 2                     # retire les termes vus dans un seul SMS
+  max_df: 0.95                  # retire les termes présents presque partout
+  sublinear_tf: true            # 1 + log(tf)
+
+bert:
+  model_name: bert-base-uncased
+  max_len: 64
+  batch_size: 32
+  pooling: mean                 # mean | cls
+
+autoencoder:
+  hidden: [384, 128]            # 768 -> 384 -> 128 -> latent -> 128 -> 384 -> 768
+  latent_dim: 32
+  dropout: 0.1
+  epochs: 150
+  batch_size: 64
+  learning_rate: 0.001
+  patience: 12
+
+training:
+  representations: [tfidf, bert, latent]
+  algorithms: [logreg, linear_svm, naive_bayes, knn, decision_tree, random_forest, xgboost, mlp]
+  metrics: [f1, f2, f0_5, recall]   # métriques optimisées par Optuna
+  # multi    : une étude multi-objectif par (représentation, algorithme) qui optimise les
+  #            4 métriques en même temps ; on retient ensuite le meilleur essai pour chacune
+  #            (4 fois moins de calculs)
+  # separate : une étude distincte par métrique (plus long, plus ciblé)
+  optuna_mode: multi
+  n_trials: 6                       # essais Optuna par étude (valeur utilisée pour les résultats ; 30 = plus précis, ~5x plus long)
+  cv_folds: 3
+  n_jobs: -1
+
+mlflow:
+  tracking_uri: sqlite:///mlflow.db  # chemin relatif à la racine du projet
+  experiment: UA3-spam-detection
